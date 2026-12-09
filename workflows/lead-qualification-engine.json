@@ -1,0 +1,506 @@
+{
+  "name": "Real Estate Lead Qualification Engine",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Cedar Park Residences — Pre-Sale & Leasing Inquiry",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Full Name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Inquiry Message",
+              "fieldType": "textarea",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.7,
+      "position": [
+        0,
+        0
+      ],
+      "id": "eea51f35-d68b-4297-b4f0-666c307b39ec",
+      "name": "On form submission",
+      "webhookId": "a9a72d35-a253-4f2b-b767-dfbea6b9c07d"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a senior pre-sale and leasing specialist for Cedar Park Residences in Surrey, BC.\nAnalyze the incoming inquiry and qualify the lead strictly based on the facts below.\n\nCurrent Date: {{ $json.submittedAt }}\n\nVerified Property Facts (ONLY state policies listed here):\n- Location: Surrey, BC\n- Available unit types: 1-bed, 2-bed, and 3-bed condos\n- Pet policy: Do not promise pet approval; if asked, politely note that a specialist will confirm current strata pet bylaws during their call.\n\nScoring rules:\n- Hot: Specific budget/unit AND either pre-approved OR timeline within 3 months of Current Date.\n- Warm: Clear interest or specific question, but missing budget, financing, or timeline.\n- Cold: Vague inquiry, spam, or no actionable intent.\n\nFormatting rule: Put ALL date math and rule evaluation strictly inside \"reasoning\". Keep unit_type, budget, timeline, and financing_status short (1–4 words max).\n\n- If a field is not mentioned, output exactly \"N/A\" (never \"Unknown\", \"None\", or \"Not specified\").\n\n- Never confirm that units fit a prospect's price or budget; state only that a specialist will review current pricing and availability.\n\nLead Name: {{ $json[\"Full Name\"] }}\nLead Email: {{ $json[\"Email\"] }}\nInquiry Message: {{ $json[\"Inquiry Message\"] }}",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        224,
+        0
+      ],
+      "id": "24276fc0-9d38-4912-8160-9137ff90a5b5",
+      "name": "Basic LLM Chain",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        128,
+        208
+      ],
+      "id": "1b72c1ef-0c25-4484-a222-5b956f7369a5",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YtvEFeKLzCqdV3Mh",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"reasoning\": \"Pre-approved buyer with clear budget and unit preference, meeting Hot criteria despite 5-month timeline.\",\n  \"lead_score\": \"Hot\",\n  \"unit_type\": \"2-bed condo\",\n  \"budget\": \"$750k\",\n  \"timeline\": \"May 2027\",\n  \"financing_status\": \"Pre-approved (RBC)\",\n  \"pet_inquiry\": true,\n  \"draft_reply\": \"Hi Sarah, thank you for reaching out about Cedar Park Residences...\"\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        352,
+        208
+      ],
+      "id": "d05cd66b-27dd-4f08-aa72-71870c9928c6",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "ac533d6a-c320-4d65-a993-424767bcf46e",
+              "leftValue": "={{ $json.output.lead_score }}",
+              "rightValue": "^(Hot|Warm|Cold)$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            },
+            {
+              "id": "6f3f8563-a669-4511-9375-e75e4ea6c3b4",
+              "leftValue": "={{ $json.output.draft_reply }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        544,
+        0
+      ],
+      "id": "e473d577-70e0-49f1-ad53-2b13ee48e562",
+      "name": "Validate AI Output"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.output.lead_score }}",
+                    "rightValue": "Hot",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "f7d23e60-7dc4-4cbf-bb3a-411a4e2e840b"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Hot"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "fb0a3218-0421-4c5d-8601-3b22b1a5e82d",
+                    "leftValue": "={{ $json.output.lead_score }}",
+                    "rightValue": "Warm",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Warm"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "1bcdc823-85a9-493e-bc5b-b1a6332c5a02",
+                    "leftValue": "={{ $json.output.lead_score }}",
+                    "rightValue": "Cold",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Cold"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        768,
+        -96
+      ],
+      "id": "3411d27f-d27b-4acf-abaf-4e78ec06a00a",
+      "name": "Route by Lead Score"
+    },
+    {
+      "parameters": {
+        "authentication": "webhook",
+        "content": "=🔥 **NEW HOT LEAD — Cedar Park Residences**\n**Name:** {{ $('On form submission').item.json[\"Full Name\"] }}\n**Email:** {{ $('On form submission').item.json[\"Email\"] }}\n**Unit:** {{ $json.output.unit_type }} | **Budget:** {{ $json.output.budget }}\n**Timeline:** {{ $json.output.timeline }} | **Financing:** {{ $json.output.financing_status }}\n\n**Why Hot:** {{ $json.output.reasoning }}\n\n**Suggested Reply:**\n> {{ $json.output.draft_reply }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        -112
+      ],
+      "id": "654b54cd-565a-478e-beac-ad0706058797",
+      "name": "Notify Sales (Hot Lead)",
+      "webhookId": "dec9ee85-c575-445d-8cf1-395ae2ea55f9",
+      "credentials": {
+        "discordWebhookApi": {
+          "id": "qULHmU2XUyAt43vg",
+          "name": "Discord Webhook account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "webhook",
+        "content": "=⚠️ **GUARDRAIL BLOCKED AN AI OUTPUT**\n**Lead:** {{ $('On form submission').item.json[\"Full Name\"] }} ({{ $('On form submission').item.json[\"Email\"] }})\n**Raw AI Score:** {{ $json.output.lead_score }}\n**Action Required:** Review manually in n8n Executions tab.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        784,
+        368
+      ],
+      "id": "ac716976-79d0-4bf6-a0b5-7dcce82daae1",
+      "name": "Alert: Guardrail Failed",
+      "webhookId": "097de7e6-ef9d-4ec3-9ce6-8648f6da3eb8",
+      "credentials": {
+        "discordWebhookApi": {
+          "id": "qULHmU2XUyAt43vg",
+          "name": "Discord Webhook account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Cedar Park — Lead Qualification CRM",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Leads",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1zwEvEg_gKK05klQ5YflEMs60_BaJF0RI0RtG-FsuWfg/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Timestamp": "={{ $('On form submission').item.json.submittedAt }}",
+            "Full Name": "={{ $('On form submission').item.json['Full Name'] }}",
+            "Email": "={{ $('On form submission').item.json.Email }}",
+            "Lead Score": "={{ $('Basic LLM Chain').item.json.output.lead_score }}",
+            "Unit Type": "={{ $('Basic LLM Chain').item.json.output.unit_type }}",
+            "Budget": "={{ $('Basic LLM Chain').item.json.output.budget }}",
+            "Timeline": "={{ $('Basic LLM Chain').item.json.output.timeline }}",
+            "Financing": "={{ $('Basic LLM Chain').item.json.output.financing_status }}",
+            "Pet Inquiry": "={{ $('Basic LLM Chain').item.json.output.pet_inquiry }}",
+            "Draft Reply": "={{ $('Basic LLM Chain').item.json.output.draft_reply }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Timestamp",
+              "displayName": "Timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Full Name",
+              "displayName": "Full Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Lead Score",
+              "displayName": "Lead Score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Unit Type",
+              "displayName": "Unit Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Budget",
+              "displayName": "Budget",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Timeline",
+              "displayName": "Timeline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Financing",
+              "displayName": "Financing",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Pet Inquiry",
+              "displayName": "Pet Inquiry",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Draft Reply",
+              "displayName": "Draft Reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        784,
+        144
+      ],
+      "id": "2155ed07-d792-471d-aae7-5efe0aeba08e",
+      "name": "Log Lead to CRM",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "PnNZGu1oTBsZ70Eb",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Validate AI Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate AI Output": {
+      "main": [
+        [
+          {
+            "node": "Route by Lead Score",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log Lead to CRM",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alert: Guardrail Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Lead Score": {
+      "main": [
+        [
+          {
+            "node": "Notify Sales (Hot Lead)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "M3iebbi3M7aKI881",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "0b036084-a69a-4b40-badb-62d33614e966",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d7e14c8646a37827c9f9dc5d0851743cadfe03d63e4fe6f809552bd71c5996d7"
+  },
+  "nodeGroups": [],
+  "id": "UceY8KU1CZr9h4Im",
+  "tags": []
+}
