@@ -1,0 +1,65 @@
+{
+  "name": "Error Handler — Lead Engine",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "25c2fa2d-e7ac-4e50-bfac-e3f702ca9e42",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "authentication": "webhook",
+        "content": "=🚨 **WORKFLOW CRASHED**\n**Workflow:** {{ $json.workflow.name }}\n**Failed Node:** {{ $json.execution.lastNodeExecuted }}\n**Error Message:** {{ $json.execution.error.message }}\n**Execution Log:** {{ $json.execution.url }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "b4967d7c-253d-4f58-bdc0-1b71d9df355e",
+      "name": "Notify: System Crash",
+      "webhookId": "df717738-05a7-416f-bf52-aa36405c3576",
+      "credentials": {
+        "discordWebhookApi": {
+          "id": "qULHmU2XUyAt43vg",
+          "name": "Discord Webhook account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Notify: System Crash",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "c6b753fd-6dcd-47c5-ae77-77a59264b9b2",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d7e14c8646a37827c9f9dc5d0851743cadfe03d63e4fe6f809552bd71c5996d7"
+  },
+  "nodeGroups": [],
+  "id": "M3iebbi3M7aKI881",
+  "tags": []
+}
